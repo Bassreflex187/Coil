@@ -1,0 +1,45 @@
+name: Coil Windows Build
+
+# Baut Coil.exe automatisch auf GitHub (kostenlos fuer oeffentliche Repos).
+# Ergebnis: Reiter "Releases" -> "Coil (neuester Build)" -> Coil-Windows.zip
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Konfigurieren
+        run: cmake -S . -B build -A x64
+
+      - name: Bauen
+        run: cmake --build build --config Release --parallel
+
+      - name: ZIP packen
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item build/Coil_artefacts/Release/Coil.exe dist/Coil.exe
+          Copy-Item README.md dist/README.md
+          Compress-Archive -Path dist/* -DestinationPath Coil-Windows.zip
+
+      - name: Als Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coil-Windows
+          path: Coil-Windows.zip
+
+      - name: Release "latest" aktualisieren
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>$null
+          gh release create latest Coil-Windows.zip --title "Coil (neuester Build)" --notes "Automatisch gebaut. ZIP entpacken, Coil.exe starten."
